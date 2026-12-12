@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>全球呼吸治療醫材上市後安全監控平台 | Global Respiratory Device PMS Monitor</title>
+  <meta name="description" content="每週自動彙整全球 10 大醫療器材監管機構（US FDA、EU BfArM/ANSM/HPRA、UK MHRA、Japan PMDA、Taiwan TFDA、Australia TGA、Health Canada、Brazil ANVISA）之呼吸治療醫材不良事件與召回警訊，支援 ISO 13485 / MDSAP 評估與 CSV 稽核報表匯出。">
+  <meta name="theme-color" content="#0F766E">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230F766E'/%3E%3Cpath d='M32 14v18m0 0c-6 0-12 4-14 10-1 3-1 6 1 8 2 2 5 2 8 0 3-2 5-6 5-10m0-8c6 0 12 4 14 10 1 3 1 6-1 8-2 2-5 2-8 0-3-2-5-6-5-10' fill='none' stroke='%23FFFFFF' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('rpms_theme');
+        if (t === 'dark' || t === 'light') {
+          document.documentElement.setAttribute('data-theme', t);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=1">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="site-header">
+      <div class="header-top">
+        <div>
+          <p class="brand-kicker">ISO 13485 · MDSAP · EU MDR ART. 83–87 · WEEKLY PMS SURVEILLANCE</p>
+          <h1 class="brand-title">全球呼吸治療醫材上市後安全監控平台</h1>
+          <p class="brand-subtitle">Global Respiratory Therapy Medical Device Vigilance &amp; Recall Monitor</p>
+        </div>
+        <div class="header-controls">
+          <label for="week-select" class="sr-only">選擇監控週次</label>
+          <select id="week-select" class="week-select" aria-label="選擇監控週次">
+            <option value="">載入中...</option>
+          </select>
+          <button type="button" id="btn-export-csv" class="btn btn-primary">匯出 CSV 稽核報表</button>
+          <button type="button" id="btn-theme-toggle" class="btn btn-ghost" aria-label="切換深淺色主題">深色模式</button>
+        </div>
+      </div>
+
+      <div class="header-bottom">
+        <nav class="nav-tabs" role="tablist" aria-label="監控平台分頁">
+          <button type="button" class="nav-tab is-active" role="tab" aria-selected="true" data-tab="feed">每週警訊監控</button>
+          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="portals">官方資料庫與關鍵字手冊</button>
+          <button type="button" class="nav-tab" role="tab" aria-selected="false" data-tab="archive">歷週監控存檔</button>
+        </nav>
+        <div class="update-meta">
+          <span>自動更新：每週一 08:30 (台灣時間)</span>
+          <span id="meta-updated" class="mono">資料更新：—</span>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- TAB 1: Weekly Feed -->
+      <section id="tab-feed" class="tab-panel">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <p class="kpi-label">本週篩選警訊總數</p>
+            <p class="kpi-value" id="kpi-total">0</p>
+            <p class="kpi-sub" id="kpi-period">監控期間：—</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">高風險 / Class I 召回</p>
+            <p class="kpi-value kpi-value--danger" id="kpi-high">0</p>
+            <p class="kpi-sub">涉及嚴重傷害或死亡風險</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">涵蓋監管機構數</p>
+            <p class="kpi-value kpi-value--accent" id="kpi-authorities">0</p>
+            <p class="kpi-sub">全球 10 大法規區域持續追蹤</p>
+          </div>
+          <div class="kpi-card">
+            <p class="kpi-label">已品保評估 / 需更新 FMEA</p>
+            <p class="kpi-value" id="kpi-qa">0 / 0</p>
+            <p class="kpi-sub">紀錄自動儲存於本機瀏覽器</p>
+          </div>
+        </div>
+
+        <div id="weekly-summary-box" class="summary-banner" hidden>
+          <h2 class="summary-banner__title">本週全球呼吸治療醫材安全重點摘要</h2>
+          <p class="summary-banner__text" id="weekly-summary-text"></p>
+        </div>
+
+        <div class="charts-grid">
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">依呼吸治療器材類別分布</h2>
+              <span class="panel-hint">點擊長條快速篩選</span>
+            </div>
+            <div id="chart-categories" class="bar-list"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-header">
+              <h2 class="panel-title">依全球監管機構分布</h2>
+              <span class="panel-hint">點擊長條快速篩選</span>
+            </div>
+            <div id="chart-authorities" class="bar-list"></div>
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <label for="search-input" class="sr-only">搜尋關鍵字</label>
+          <input type="search" id="search-input" class="search-input" placeholder="搜尋產品名稱、製造商、召回編號、缺陷或根本原因...">
+          <select id="filter-authority" class="filter-select" aria-label="依監管機構篩選">
+            <option value="">所有監管機構</option>
+          </select>
+          <select id="filter-category" class="filter-select" aria-label="依器材類別篩選">
+            <option value="">所有呼吸器材類別</option>
+          </select>
+          <select id="filter-severity" class="filter-select" aria-label="依風險等級篩選">
+            <option value="">所有風險等級</option>
+            <option value="high">高風險 / Class I</option>
+            <option value="medium">中風險 / Class II / FSN</option>
+            <option value="low">低風險 / Class III / Info</option>
+          </select>
+          <select id="filter-qa" class="filter-select" aria-label="依品保評估狀態篩選">
+            <option value="">所有評估狀態</option>
+            <option value="unreviewed">尚未評估</option>
+            <option value="applicable">與產品相關</option>
+            <option value="fmea">需更新 FMEA / CAPA</option>
+            <option value="closed">已結案</option>
+          </select>
+          <button type="button" id="btn-reset-filters" class="btn btn-ghost btn-sm">重設篩選</button>
+        </div>
+
+        <div class="results-bar">
+          <span id="results-count">顯示 0 筆警訊</span>
+          <span>品保評估欄位儲存在本機瀏覽器（localStorage），可隨時匯出 CSV 留存 ISO 13485 稽核紀錄。</span>
+        </div>
+
+        <div id="alerts-list" class="alerts-list">
+          <div class="empty-state">正在載入最新監控資料...</div>
+        </div>
+      </section>
+
+      <!-- TAB 2: Official Portals & Keywords -->
+      <section id="tab-portals" class="tab-panel" hidden>
+        <h2 class="section-heading">一、全球 10 大主管機關官方通報與召回資料庫（15 個官方入口）</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>國家 / 主管機關</th>
+                <th>法規體系</th>
+                <th>資料庫 / 平台名稱</th>
+                <th>每週檢索重點（呼吸治療專用）</th>
+                <th>官方入口</th>
+              </tr>
+            </thead>
+            <tbody id="portals-tbody"></tbody>
+          </table>
+        </div>
+
+        <h2 class="section-heading">二、呼吸治療器材標準檢索關鍵字與 FDA Product Code 對照表</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>器材類別</th>
+                <th>US FDA Code</th>
+                <th>英文關鍵字 (US/EU/UK/TGA/HC)</th>
+                <th>日文關鍵字 (PMDA)</th>
+                <th>繁體中文關鍵字 (TFDA)</th>
+              </tr>
+            </thead>
+            <tbody id="keywords-tbody"></tbody>
+          </table>
+        </div>
+
+        <h2 class="section-heading">三、openFDA 自動化 API 查詢端點參考</h2>
+        <div class="panel">
+          <p style="margin:0 0 8px; font-size:0.86rem; color:var(--text-secondary);">以下為美國 FDA 呼吸治療核心 Product Code（<span class="mono">BZD, BTM, CAI, BTT, CAH, BTO, BTR</span>）之公開 JSON API 端點，可供內部品保自動化串接：</p>
+          <div class="api-box">
+            <div><strong>MAUDE 不良事件：</strong>https://api.fda.gov/device/event.json?search=device.device_report_product_code:(BZD+BTM+CAI+BTT+CAH+BTO+BTR)&amp;sort=date_received:desc&amp;limit=50</div>
+            <div style="margin-top:6px;"><strong>FDA 醫材召回：</strong>https://api.fda.gov/device/recall.json?search=product_code:(BZD+BTM+CAI+BTT+CAH+BTO+BTR)&amp;sort=event_date_initiated:desc&amp;limit=50</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: Weekly Archive -->
+      <section id="tab-archive" class="tab-panel" hidden>
+        <h2 class="section-heading">歷週上市後安全監控存檔紀錄</h2>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>監控週次</th>
+                <th>涵蓋日期區間</th>
+                <th>篩選總筆數</th>
+                <th>高風險 / Class I</th>
+                <th>涵蓋機構數</th>
+                <th>更新時間 (台北)</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="archive-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div>全球呼吸治療醫材上市後安全監控平台 · 依據 ISO 13485:2016 §8.2.1 / MDSAP / EU MDR Art. 83 設計</div>
+      <div>資料來源皆連結至各國主管機關官方公告；本平台彙整之中文摘要僅供品保篩選輔助，正式法規判定請以原文公告為準。</div>
+    </footer>
+  </div>
+
+  <script src="./app.js?v=1"></script>
+</body>
+</html>

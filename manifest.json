@@ -1,0 +1,9 @@
+{
+  "name": "全球呼吸治療醫材上市後安全監控平台",
+  "short_name": "呼吸醫材 PMS 監控",
+  "description": "每週自動更新之全球呼吸治療醫療器材不良事件與召回監控平台（ISO 13485 / MDSAP）",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F8",
+  "theme_color": "#0F766E"
+}
