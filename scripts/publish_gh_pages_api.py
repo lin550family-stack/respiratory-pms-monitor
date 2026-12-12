@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish data/ files to the gh-pages branch via GitHub Git Data REST API using GITHUB_BROADCAST_TOKEN."""
+"""Publish data/ files to main and gh-pages via gh CLI API (or GITHUB_BROADCAST_TOKEN fallback)."""
 
 from __future__ import annotations
 
@@ -14,14 +14,24 @@ from pathlib import Path
 from typing import Any
 
 REPO = "lin550family-stack/respiratory-pms-monitor"
-BRANCH = "gh-pages"
 API_BASE = f"https://api.github.com/repos/{REPO}"
 
 
-def gh_api(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+def gh_api_cli(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
+    cmd = ["gh", "api", "-X", method, f"repos/{REPO}{path}"]
+    inp = json.dumps(payload, ensure_ascii=False) if payload is not None else None
+    if inp is not None:
+        cmd.extend(["--input", "-"])
+    proc = subprocess.run(cmd, input=inp, text=True, capture_output=True, check=False)
+    if proc.returncode != 0:
+        raise RuntimeError(f"gh api {method} {path} failed: {proc.stderr.strip()}")
+    return json.loads(proc.stdout) if proc.stdout.strip() else {}
+
+
+def gh_api_token(method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
     token = os.environ.get("GITHUB_BROADCAST_TOKEN", "")
     if not token:
-        raise RuntimeError("GITHUB_BROADCAST_TOKEN environment variable is not set")
+        raise RuntimeError("GITHUB_BROADCAST_TOKEN is not set")
 
     url = f"{API_BASE}{path}"
     curl_cfg_lines = [
@@ -43,7 +53,6 @@ def gh_api(method: str, path: str, payload: dict[str, Any] | None = None) -> dic
                 "curl", "-sS", "-w", "\n%{http_code}",
                 "-X", method, "-K", "-", "--data-binary", f"@{data_file_path}", url
             ]
-
         proc = subprocess.run(
             cmd,
             input="\n".join(curl_cfg_lines) + "\n",
@@ -60,11 +69,7 @@ def gh_api(method: str, path: str, payload: dict[str, Any] | None = None) -> dic
 
     if proc.returncode != 0:
         raise RuntimeError(f"curl failed ({proc.returncode}): {proc.stderr.strip()}")
-
-    output = proc.stdout
-    if "\n" not in output:
-        raise RuntimeError(f"Unexpected curl output for {method} {path}")
-    body_str, status_str = output.rsplit("\n", 1)
+    body_str, status_str = proc.stdout.rsplit("\n", 1)
     status = int(status_str.strip())
     data = json.loads(body_str) if body_str.strip() else {}
     if status < 200 or status >= 300:
@@ -73,56 +78,10 @@ def gh_api(method: str, path: str, payload: dict[str, Any] | None = None) -> dic
     return data
 
 
-def collect_data_files(repo_root: Path, explicit_files: list[str]) -> list[str]:
-    if explicit_files:
-        return explicit_files
-    found: list[str] = []
-    proc = subprocess.run(
-        ["git", "status", "--porcelain", "data/"],
-        cwd=repo_root,
-        text=True,
-        capture_output=True,
-        check=True,
-    )
-    for line in proc.stdout.splitlines():
-        if not line.strip():
-            continue
-        rel = line[3:].strip()
-        if " -> " in rel:
-            rel = rel.split(" -> ", 1)[1]
-        if (repo_root / rel).is_file() and rel not in found:
-            found.append(rel)
-
-    if not found:
-        diff_proc = subprocess.run(
-            ["git", "diff", "--name-only", "origin/gh-pages..HEAD", "--", "data/"],
-            cwd=repo_root,
-            text=True,
-            capture_output=True,
-            check=False,
-        )
-        for line in diff_proc.stdout.splitlines():
-            rel = line.strip()
-            if rel and (repo_root / rel).is_file() and rel not in found:
-                found.append(rel)
-    return found
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Push files to gh-pages via GitHub Git Data API.")
-    parser.add_argument("--message", "-m", required=True, help="Git commit message")
-    parser.add_argument("files", nargs="*", help="Relative file paths to publish (defaults to modified data/ files)")
-    args = parser.parse_args()
-
-    repo_root = Path(__file__).resolve().parent.parent
-    rel_paths = collect_data_files(repo_root, args.files)
-    if not rel_paths:
-        print("No files to publish.", file=sys.stderr)
-        return 1
-
-    ref = gh_api("GET", f"/git/ref/heads/{BRANCH}")
+def publish_branch(api_fn, branch: str, repo_root: Path, rel_paths: list[str], message: str) -> str:
+    ref = api_fn("GET", f"/git/ref/heads/{branch}")
     parent_sha = ref["object"]["sha"]
-    parent_commit = gh_api("GET", f"/git/commits/{parent_sha}")
+    parent_commit = api_fn("GET", f"/git/commits/{parent_sha}")
     base_tree_sha = parent_commit["tree"]["sha"]
 
     tree_entries = []
@@ -131,28 +90,42 @@ def main() -> int:
         if not full_path.is_file():
             raise FileNotFoundError(f"Missing file: {full_path}")
         encoded = base64.b64encode(full_path.read_bytes()).decode("ascii")
-        blob = gh_api("POST", "/git/blobs", {"content": encoded, "encoding": "base64"})
-        tree_entries.append(
-            {
-                "path": rel,
-                "mode": "100644",
-                "type": "blob",
-                "sha": blob["sha"],
-            }
-        )
+        blob = api_fn("POST", "/git/blobs", {"content": encoded, "encoding": "base64"})
+        tree_entries.append({"path": rel, "mode": "100644", "type": "blob", "sha": blob["sha"]})
 
-    new_tree = gh_api("POST", "/git/trees", {"base_tree": base_tree_sha, "tree": tree_entries})
-    new_commit = gh_api(
+    new_tree = api_fn("POST", "/git/trees", {"base_tree": base_tree_sha, "tree": tree_entries})
+    new_commit = api_fn(
         "POST",
         "/git/commits",
-        {
-            "message": args.message,
-            "tree": new_tree["sha"],
-            "parents": [parent_sha],
-        },
+        {"message": message, "tree": new_tree["sha"], "parents": [parent_sha]},
     )
-    gh_api("PATCH", f"/git/refs/heads/{BRANCH}", {"sha": new_commit["sha"], "force": False})
-    print(new_commit["sha"])
+    api_fn("PATCH", f"/git/refs/heads/{branch}", {"sha": new_commit["sha"], "force": False})
+    return new_commit["sha"]
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Push files to gh-pages (and main) via GitHub Git Data API.")
+    parser.add_argument("--message", "-m", required=True, help="Git commit message")
+    parser.add_argument("--branches", default="gh-pages,main", help="Comma-separated branches to update")
+    parser.add_argument("files", nargs="*", help="Relative file paths to publish (defaults to all data/*.json)")
+    args = parser.parse_args()
+
+    repo_root = Path(__file__).resolve().parent.parent
+    rel_paths = args.files or sorted(
+        str(p.relative_to(repo_root)) for p in (repo_root / "data").glob("*.json")
+    )
+    if not rel_paths:
+        print("No files to publish.", file=sys.stderr)
+        return 1
+
+    branches = [b.strip() for b in args.branches.split(",") if b.strip()]
+    for branch in branches:
+        try:
+            sha = publish_branch(gh_api_cli, branch, repo_root, rel_paths, args.message)
+        except Exception as cli_err:
+            print(f"gh api failed on {branch} ({cli_err}); trying GITHUB_BROADCAST_TOKEN...", file=sys.stderr)
+            sha = publish_branch(gh_api_token, branch, repo_root, rel_paths, args.message)
+        print(f"{branch}: {sha}")
     return 0
 
 
