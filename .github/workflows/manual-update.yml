@@ -1,0 +1,55 @@
+name: Manual Live PMS Update
+
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Optional update note (e.g. Manual QA check)"
+        required: false
+        default: "Manual live update"
+
+permissions:
+  contents: write
+
+jobs:
+  fetch-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 1
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live respiratory device alerts (openFDA, MHRA, TFDA)
+        run: python3 scripts/fetch_live_sources.py
+
+      - name: Commit updated data to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "No data changes detected."
+            exit 0
+          fi
+          git commit -m "Manual live PMS update: ${{ github.event.inputs.reason }}"
+          git push origin main
+
+      - name: Sync updated data to gh-pages
+        run: |
+          git fetch origin gh-pages
+          git checkout gh-pages
+          git checkout main -- data/
+          git add data/
+          if git diff --cached --quiet; then
+            echo "gh-pages already up to date."
+            exit 0
+          fi
+          git commit -m "Publish manual live PMS update to gh-pages"
+          git push origin gh-pages
