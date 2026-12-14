@@ -219,9 +219,9 @@
         <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm" aria-label="關閉視窗">關閉 ✕</button>
       </div>
 
-      <!-- 1. Instant Browser Live Fetch (openFDA Recalls + MAUDE) -->
-      <div class="modal-section">
-        <h3 class="modal-section__title">1. 瀏覽器端即時線上檢索（US openFDA 公開 API，免設定即時更新）</h3>
+      <!-- Instant Browser Live Fetch (openFDA Recalls + MAUDE) -->
+      <div class="modal-section" style="margin-bottom:0;">
+        <h3 class="modal-section__title">瀏覽器端即時線上檢索（US openFDA 公開 API，免設定即時更新）</h3>
         <p class="modal-section__desc">直接從美國 FDA openFDA API 即時抓取呼吸治療 6 大代碼（<span class="mono">BTM, BZD, CAI, BTT, CAH, BYG, BTO, BTR</span>）召回與 MAUDE 不良事件，依指定檢索區間自動去重並即時併入畫面與 CSV 報表。</p>
         <div class="manual-form-grid" style="margin-bottom:8px;">
           <div class="qa-field">
@@ -248,90 +248,9 @@
         </div>
         <div id="live-sync-status" class="sync-status" hidden></div>
       </div>
-
-      <!-- 2. Cloud Multi-Authority Update (GitHub Actions) -->
-      <div class="modal-section">
-        <h3 class="modal-section__title">2. 雲端多機構同步（GitHub Actions 手動觸發）</h3>
-        <p class="modal-section__desc">透過 GitHub Actions 在雲端一次抓取 <strong>US openFDA、Japan PMDA（Class I/II/III 自主回收）、UK MHRA、Taiwan TFDA</strong> 等公開來源，並支援自訂「開始／結束檢索日期」回溯補抓（執行約 30–60 秒，完成後按上方「重新載入伺服器最新週報」即可檢視）。</p>
-        <div class="modal-actions-row">
-          <a class="btn" href="https://github.com/lin550family-stack/respiratory-pms-monitor/actions" target="_blank" rel="noopener noreferrer">前往 GitHub Actions 手動執行 ↗</a>
-        </div>
-      </div>
-
-      <!-- 3. Manual QA Alert Entry -->
-      <div class="modal-section" style="margin-bottom:0;">
-        <h3 class="modal-section__title">3. 手動補登單筆警訊（品保人工巡檢登錄）</h3>
-        <p class="modal-section__desc">人工巡檢 BfArM、ANSM、HPRA、PMDA、TGA 或 ANVISA 時，可直接登錄新案件至本機瀏覽器並同步納入 CSV 稽核報表。</p>
-        <form id="manual-alert-form">
-          <div class="manual-form-grid">
-            <div class="qa-field">
-              <label for="m-authority">主管機關 *</label>
-              <select id="m-authority" required>
-                <option value="US FDA">US FDA</option>
-                <option value="EU - Germany BfArM">EU - Germany BfArM</option>
-                <option value="EU - France ANSM">EU - France ANSM</option>
-                <option value="EU - Ireland HPRA">EU - Ireland HPRA</option>
-                <option value="UK MHRA">UK MHRA</option>
-                <option value="Japan PMDA">Japan PMDA</option>
-                <option value="Taiwan TFDA">Taiwan TFDA</option>
-                <option value="Australia TGA">Australia TGA</option>
-                <option value="Health Canada">Health Canada</option>
-                <option value="Brazil ANVISA">Brazil ANVISA</option>
-              </select>
-            </div>
-            <div class="qa-field">
-              <label for="m-category">呼吸器材類別 *</label>
-              <select id="m-category" required>
-                <option value="BTM">BTM — 手動急救甦醒球</option>
-                <option value="BZD">BZD — CPAP / BiPAP 面罩與呼吸器</option>
-                <option value="CAI">CAI — 呼吸管路系統</option>
-                <option value="BTT">BTT — 呼吸氣體濕化器</option>
-                <option value="CAH/BYG">CAH/BYG — 過濾器與人工鼻</option>
-                <option value="BTO/BTR">BTO/BTR — 氣切與插管耗材</option>
-              </select>
-            </div>
-            <div class="qa-field">
-              <label for="m-date">公告日期 *</label>
-              <input type="date" id="m-date" required>
-            </div>
-            <div class="qa-field">
-              <label for="m-severity">風險等級 *</label>
-              <select id="m-severity" required>
-                <option value="high">高風險 / Class I</option>
-                <option value="medium" selected>中風險 / Class II · FSN</option>
-                <option value="low">低風險 / Class III · Info</option>
-              </select>
-            </div>
-            <div class="qa-field">
-              <label for="m-ref">公告 / 召回編號 *</label>
-              <input type="text" id="m-ref" placeholder="例：FSN-2026-1234" required>
-            </div>
-            <div class="qa-field">
-              <label for="m-mfr">製造商與產品型號 *</label>
-              <input type="text" id="m-mfr" placeholder="例：Manufacturer / Model X" required>
-            </div>
-          </div>
-          <div class="qa-field" style="margin-bottom:10px;">
-            <label for="m-title">中文標題 *</label>
-            <input type="text" id="m-title" placeholder="輸入警訊繁體中文標題" required>
-          </div>
-          <div class="qa-field" style="margin-bottom:10px;">
-            <label for="m-summary">缺陷與風險摘要 *</label>
-            <textarea id="m-summary" placeholder="輸入臨床缺陷、風險或已知根本原因..." required></textarea>
-          </div>
-          <div class="qa-field" style="margin-bottom:12px;">
-            <label for="m-url">官方原文連結 *</label>
-            <input type="url" id="m-url" placeholder="https://..." required>
-          </div>
-          <div class="modal-actions-row">
-            <button type="submit" class="btn btn-primary btn-sm">新增至目前清單</button>
-            <button type="button" id="btn-clear-manual" class="btn btn-ghost btn-sm">清除本機手動登錄案件</button>
-          </div>
-        </form>
-      </div>
     </div>
   </div>
 
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>
