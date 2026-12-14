@@ -222,9 +222,27 @@
       <!-- 1. Instant Browser Live Fetch (openFDA Recalls + MAUDE) -->
       <div class="modal-section">
         <h3 class="modal-section__title">1. 瀏覽器端即時線上檢索（US openFDA 公開 API，免設定即時更新）</h3>
-        <p class="modal-section__desc">直接從美國 FDA openFDA API 即時抓取呼吸治療 6 大代碼（<span class="mono">BTM, BZD, CAI, BTT, CAH, BYG, BTO, BTR</span>）最新召回與 MAUDE 不良事件，自動去重並即時併入畫面與 CSV 報表。</p>
+        <p class="modal-section__desc">直接從美國 FDA openFDA API 即時抓取呼吸治療 6 大代碼（<span class="mono">BTM, BZD, CAI, BTT, CAH, BYG, BTO, BTR</span>）召回與 MAUDE 不良事件，依指定檢索區間自動去重並即時併入畫面與 CSV 報表。</p>
+        <div class="manual-form-grid" style="margin-bottom:8px;">
+          <div class="qa-field">
+            <label for="live-date-start">開始檢索日期</label>
+            <input type="date" id="live-date-start">
+          </div>
+          <div class="qa-field">
+            <label for="live-date-end">結束檢索日期</label>
+            <input type="date" id="live-date-end">
+          </div>
+        </div>
+        <div class="modal-actions-row" style="margin-bottom:10px;">
+          <span style="font-size:0.78rem;color:var(--text-muted);">快速區間：</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-live-range="7">近 7 天</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-live-range="14">近 14 天</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-live-range="30">近 30 天</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-live-range="60">近 60 天</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-live-range="all">不限區間（取最新）</button>
+        </div>
         <div class="modal-actions-row">
-          <button type="button" id="btn-live-openfda" class="btn btn-primary">立即線上抓取 openFDA 最新案件</button>
+          <button type="button" id="btn-live-openfda" class="btn btn-primary">依檢索區間線上抓取 openFDA 案件</button>
           <button type="button" id="btn-reload-server" class="btn">重新載入伺服器最新週報</button>
           <button type="button" id="btn-clear-live" class="btn btn-ghost btn-sm">清除即時抓取暫存</button>
         </div>
