@@ -768,56 +768,6 @@
       renderFeed();
       setSyncStatus('已清除瀏覽器端即時抓取的暫存警訊。', 'ok');
     });
-
-    document.getElementById('btn-clear-manual').addEventListener('click', () => {
-      state.manualAlerts = [];
-      saveJson(MANUAL_STORAGE_KEY, []);
-      populateFilterDropdowns();
-      renderFeed();
-      setSyncStatus('已清除本機手動登錄的警訊紀錄。', 'ok');
-    });
-
-    document.getElementById('manual-alert-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      const authority = document.getElementById('m-authority').value;
-      const category = document.getElementById('m-category').value;
-      const alertDate = document.getElementById('m-date').value;
-      const severity = document.getElementById('m-severity').value;
-      const refNum = document.getElementById('m-ref').value.trim();
-      const mfrModel = document.getElementById('m-mfr').value.trim();
-      const titleZh = document.getElementById('m-title').value.trim();
-      const summaryZh = document.getElementById('m-summary').value.trim();
-      const sourceUrl = document.getElementById('m-url').value.trim();
-
-      const parts = mfrModel.split('/').map((s) => s.trim());
-      const newAlert = {
-        id: `manual-${Date.now()}`,
-        authority,
-        database: '品保手動登錄',
-        alert_date: alertDate,
-        ref_number: refNum,
-        device_category_code: category,
-        severity,
-        recall_class: 'Manual QA Entry',
-        manufacturer: parts[0] || mfrModel,
-        device_model: parts.slice(1).join(' / ') || mfrModel,
-        title_zh: titleZh,
-        title_orig: '',
-        summary_zh: summaryZh,
-        root_cause_zh: '詳見品保人員登錄之摘要與官方原文公告。',
-        action_zh: '請於下方展開 ISO 13485 品保評估紀錄填寫後續處置並匯出 CSV 留存。',
-        source_url: sourceUrl,
-        _origin: 'manual'
-      };
-
-      state.manualAlerts = [newAlert, ...state.manualAlerts];
-      saveJson(MANUAL_STORAGE_KEY, state.manualAlerts);
-      e.target.reset();
-      document.getElementById('m-date').value = new Date().toISOString().slice(0, 10);
-      populateFilterDropdowns();
-      renderFeed();
-      setSyncStatus(`已新增手動警訊「${titleZh}」並同步至目前清單。`, 'ok');
-    });
   }
 
   function setSyncStatus(msg, type) {
