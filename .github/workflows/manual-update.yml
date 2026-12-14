@@ -3,6 +3,14 @@ name: Manual Live PMS Update
 on:
   workflow_dispatch:
     inputs:
+      start_date:
+        description: "開始檢索日期 YYYY-MM-DD（留空預設近 30 天）"
+        required: false
+        default: ""
+      end_date:
+        description: "結束檢索日期 YYYY-MM-DD（留空預設今日）"
+        required: false
+        default: ""
       reason:
         description: "Optional update note (e.g. Manual QA check)"
         required: false
@@ -26,8 +34,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch live respiratory device alerts (openFDA, MHRA, TFDA)
-        run: python3 scripts/fetch_live_sources.py
+      - name: Fetch live respiratory device alerts (openFDA, Japan PMDA, UK MHRA, Taiwan TFDA)
+        env:
+          START_DATE: ${{ github.event.inputs.start_date }}
+          END_DATE: ${{ github.event.inputs.end_date }}
+        run: python3 scripts/fetch_live_sources.py --start-date "$START_DATE" --end-date "$END_DATE"
 
       - name: Commit updated data to main
         run: |
