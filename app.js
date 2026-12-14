@@ -45,6 +45,8 @@
     { authority: '歐盟 - 愛爾蘭 HPRA', scope: 'EU MDR Art. 87', name: '愛爾蘭 HPRA Safety Notices', sop: '勾選 Medical devices 並依 Last updated date 排序，檢視當週與每月 FSN 彙整。', url: 'https://www.hpra.ie/safety-information/safety-notices' },
     { authority: '英國 UK MHRA', scope: 'UK MDR 2002', name: '英國 MHRA 藥物與醫材警訊及召回', sop: '篩選 Field safety notice / Device safety information 與 Anaesthetics and intensive care。', url: 'https://www.gov.uk/drug-device-alerts' },
     { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療器材自主回收情報', sop: '檢視 Class I/II/III 新增回收案件，以「蘇生器、人工呼吸器、呼吸回路、マスク」篩選。', url: 'https://www.info.pmda.go.jp/kaisyuu/menu_kiki.html' },
+    { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 回収情報檢索選單 (rsearch)', sop: '選擇「医療機器」並設定年度與 Class I/II/III，以關鍵字條件檢索自主回收與改修情報。', url: 'https://www.info.pmda.go.jp/rsearch/html/menu_recall_base.html' },
+    { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療器材不具合症例報告檢索', sop: '查詢「不具合が疑われる症例報告」（醫療器材不良事件/不具合報告），以呼吸器材關鍵字篩選。', url: 'https://www.info.pmda.go.jp/asearch/jsp/menu_fuguai_base.jsp' },
     { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療安全情報', sop: '確認呼吸器管路脫落、錯接或瓣膜異常等臨床操作風險圖解式警訊。', url: 'https://www.pmda.go.jp/safety/info-services/medical-safety-info/0001.html' },
     { authority: '台灣 Taiwan TFDA', scope: '醫療器材管理法', name: '食藥署醫療器材安全及回收訊息', sop: '檢視最新國內外安全訊息，以「甦醒球、呼吸、面罩、管路、濕化器、氣切」檢索。', url: 'https://www.fda.gov.tw/tc/sitelist.aspx?sid=4275' },
     { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — DAEN 不良事件資料庫', sop: '設定過去 7–14 天區間，以 resuscitator, mask, breathing circuit, humidifier 查詢。', url: 'https://apps.tga.gov.au/prod/DEVICES/daen-entry.aspx' },
