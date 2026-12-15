@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fetch live respiratory therapy medical device recalls & adverse events from public APIs/feeds
-(US openFDA Recalls & MAUDE, UK MHRA Atom feed, Health Canada RSS, Taiwan TFDA list)
+(US openFDA Recalls, UK MHRA Atom feed, Canada Health Canada RSS, Taiwan TFDA list)
 and merge them into the current ISO week's PMS dataset without overwriting curated alerts.
 """
 
@@ -16,6 +16,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -234,6 +235,84 @@ def fetch_taiwan_tfda() -> list[dict[str, Any]]:
     return alerts[:8]
 
 
+def fetch_health_canada() -> list[dict[str, Any]]:
+    feed_urls = [
+        "https://recalls-rappels.canada.ca/en/feed/medical-devices-alerts-recalls",
+        "https://recalls-rappels.canada.ca/en/feed/health-products-alerts-recalls",
+    ]
+    xml_text = ""
+    for url in feed_urls:
+        try:
+            xml_text = http_get_text(url)
+            if xml_text.strip():
+                break
+        except Exception as exc:
+            print(f"[warn] Health Canada feed {url} failed: {exc}", file=sys.stderr)
+
+    if not xml_text.strip():
+        return []
+
+    alerts: list[dict[str, Any]] = []
+    try:
+        root = ET.fromstring(xml_text)
+    except Exception as exc:
+        print(f"[warn] Health Canada XML parse failed: {exc}", file=sys.stderr)
+        return alerts
+
+    items = root.findall(".//item")
+    for item in items[:50]:
+        title = (item.findtext("title") or "").strip()
+        link = (item.findtext("link") or "").strip()
+        desc = (item.findtext("description") or "").strip()
+        pub_raw = (item.findtext("pubDate") or "").strip()
+        combined = f"{title} {desc}"
+
+        if not RESPIRATORY_EN_RE.search(combined) and "anaesthesiology" not in combined.lower():
+            continue
+        if not link:
+            continue
+
+        date_str = datetime.now(TZ).strftime("%Y-%m-%d")
+        if pub_raw:
+            try:
+                dt = parsedate_to_datetime(pub_raw)
+                date_str = dt.astimezone(TZ).strftime("%Y-%m-%d")
+            except Exception:
+                m_date = re.search(r"(\d{4}-\d{2}-\d{2})", pub_raw)
+                if m_date:
+                    date_str = m_date.group(1)
+
+        clean_desc = re.sub(r"<[^>]+>", " ", html.unescape(desc))
+        clean_desc = re.sub(r"\s+", " ", clean_desc).strip()
+        ra_match = re.search(r"\b(RA-\d+)\b", combined, re.IGNORECASE)
+        ref_num = ra_match.group(1).upper() if ra_match else f"HC-{date_str}"
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:48]
+        cat = infer_category(combined)
+        sev = "high" if any(k in combined.lower() for k in ("type i", "death", "serious injury", "stop", "hypoxia")) else "medium"
+
+        alerts.append(
+            {
+                "id": f"ca-hc-rss-{date_str}-{slug}",
+                "authority": "Health Canada",
+                "database": "Health Canada Medical Devices RSS",
+                "alert_date": date_str,
+                "ref_number": ref_num,
+                "device_category_code": cat,
+                "severity": sev,
+                "recall_class": "Health Canada Recall / Safety Alert",
+                "manufacturer": "詳見 Health Canada 公告",
+                "device_model": title[:110],
+                "title_zh": f"[Health Canada 即時] {title}",
+                "title_orig": title,
+                "summary_zh": (clean_desc[:300] + ("…" if len(clean_desc) > 300 else "")) if clean_desc else "加拿大衛生部醫療器材召回與安全警訊，請點擊官方連結檢視受影響型號與處置建議。",
+                "root_cause_zh": "詳見加拿大 Health Canada 官方公告之原因與風險說明。",
+                "action_zh": "依 MDSAP / CMDR 外部上市後監控要求檢視並留存評估紀錄。",
+                "source_url": link,
+            }
+        )
+    return alerts[:8]
+
+
 def main() -> int:
     repo_root = Path(__file__).resolve().parent.parent
     now = datetime.now(TZ)
@@ -256,6 +335,7 @@ def main() -> int:
     fetched.extend(fetch_openfda_recalls(limit=15))
     fetched.extend(fetch_uk_mhra_atom())
     fetched.extend(fetch_taiwan_tfda())
+    fetched.extend(fetch_health_canada())
 
     # Deduplicate while preserving existing curated alerts first
     merged: list[dict[str, Any]] = []

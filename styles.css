@@ -950,3 +950,27 @@ table.data-table tbody tr:hover {
   }
 }
 
+.source-checklist {
+  margin: 10px 0 12px;
+  padding: 10px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 0.81rem;
+  color: var(--text-secondary);
+}
+
+.source-checklist ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.source-checklist li {
+  margin-bottom: 4px;
+}
+
+.source-checklist li:last-child {
+  margin-bottom: 0;
+}
+
+
