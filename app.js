@@ -1107,6 +1107,17 @@
     return items.slice(0, 10);
   }
 
+  const GAS_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzrp44QUJpP3zwIhlLujltA4sHZp-bkA6toTGC1kzfjLDFoXJvA9E3vft5wUoMZbpaTzg/exec';
+
+  async function fetchGasRelayRange(startDate, endDate) {
+    const url = `${GAS_RELAY_URL}?start=${encodeURIComponent(startDate)}&end=${encodeURIComponent(endDate)}`;
+    const res = await fetchWithTimeout(url, 25000);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !data.ok) throw new Error('中繼 API 回傳格式異常');
+    return data;
+  }
+
   async function fetchLiveAllSources() {
     const startDate = document.getElementById('live-start-date')?.value || '';
     const endDate = document.getElementById('live-end-date')?.value || '';
@@ -1124,30 +1135,57 @@
     btn.textContent = '正在連線 4 大官方來源抓取中...';
     setSyncStatus(`正在搜尋 ${startDate} ～ ${endDate} 期間之 US FDA、UK MHRA、Taiwan TFDA、Health Canada 呼吸治療醫材警訊...`, '');
 
-    const tasks = [
-      { name: 'US FDA (openFDA)', fn: () => fetchLiveOpenFdaRange(startDate, endDate) },
-      { name: 'UK MHRA', fn: () => fetchLiveUkMhraRange(startDate, endDate) },
-      { name: 'Taiwan TFDA', fn: () => fetchLiveTaiwanTfdaRange(startDate, endDate) },
-      { name: 'Health Canada', fn: () => fetchLiveHealthCanadaRange(startDate, endDate) }
-    ];
-
     try {
-      const results = await Promise.allSettled(tasks.map((t) => t.fn()));
+      const [fdaRes, gasRes] = await Promise.allSettled([
+        fetchLiveOpenFdaRange(startDate, endDate),
+        fetchGasRelayRange(startDate, endDate)
+      ]);
+
       const fetched = [];
       const summaryParts = [];
       const failedSources = [];
 
-      results.forEach((res, idx) => {
-        const label = tasks[idx].name;
-        if (res.status === 'fulfilled') {
-          const arr = res.value || [];
-          fetched.push(...arr);
-          summaryParts.push(`${label}: ${arr.length} 筆`);
-        } else {
-          failedSources.push(label);
-          summaryParts.push(`${label}: 連線受限`);
+      if (fdaRes.status === 'fulfilled') {
+        const arr = fdaRes.value || [];
+        fetched.push(...arr);
+        summaryParts.push(`US FDA (openFDA): ${arr.length} 筆`);
+      } else {
+        failedSources.push('US FDA (openFDA)');
+        summaryParts.push('US FDA (openFDA): 連線受限');
+      }
+
+      if (gasRes.status === 'fulfilled') {
+        const data = gasRes.value;
+        const counts = data.counts || {};
+        const errs = data.errors || {};
+        if (Array.isArray(data.alerts)) {
+          fetched.push(...data.alerts);
         }
-      });
+
+        if (errs.mhra) {
+          failedSources.push('UK MHRA');
+          summaryParts.push('UK MHRA: 連線受限');
+        } else {
+          summaryParts.push(`UK MHRA: ${counts.mhra ?? 0} 筆`);
+        }
+
+        if (errs.tfda) {
+          failedSources.push('Taiwan TFDA');
+          summaryParts.push('Taiwan TFDA: 連線受限');
+        } else {
+          summaryParts.push(`Taiwan TFDA: ${counts.tfda ?? 0} 筆`);
+        }
+
+        if (errs.hc) {
+          failedSources.push('Health Canada');
+          summaryParts.push('Health Canada: 連線受限');
+        } else {
+          summaryParts.push(`Health Canada: ${counts.hc ?? 0} 筆`);
+        }
+      } else {
+        failedSources.push('UK MHRA', 'Taiwan TFDA', 'Health Canada');
+        summaryParts.push('UK MHRA / TFDA / Health Canada: 中繼服務連線失敗');
+      }
 
       state.liveAlerts = fetched;
       saveJson(LIVE_STORAGE_KEY, fetched);
@@ -1155,8 +1193,8 @@
       renderFeed();
 
       const msg = `檢索區間 ${startDate} ～ ${endDate} 完成（${summaryParts.join('｜')}），共載入 ${fetched.length} 筆即時案件並合併至清單。` +
-        (failedSources.length ? `（註：${failedSources.join('、')} 受瀏覽器跨網域限制或暫時無法連線，仍可透過「官方資料庫與關鍵字手冊」直接開啟查詢。）` : '');
-      setSyncStatus(msg, fetched.length > 0 || failedSources.length === 0 ? 'ok' : 'err');
+        (failedSources.length ? `（註：${failedSources.join('、')} 暫時無法連線，仍可透過「官方資料庫與關鍵字手冊」直接開啟查詢。）` : '');
+      setSyncStatus(msg, failedSources.length === 0 || fetched.length > 0 ? 'ok' : 'err');
     } catch (err) {
       console.error(err);
       setSyncStatus(`即時抓取發生錯誤：${err.message || err}`, 'err');
