@@ -45,8 +45,6 @@
     { authority: '歐盟 - 愛爾蘭 HPRA', scope: 'EU MDR Art. 87', name: '愛爾蘭 HPRA Safety Notices', sop: '勾選 Medical devices 並依 Last updated date 排序，檢視當週與每月 FSN 彙整。', url: 'https://www.hpra.ie/safety-information/safety-notices' },
     { authority: '英國 UK MHRA', scope: 'UK MDR 2002', name: '英國 MHRA 藥物與醫材警訊及召回', sop: '篩選 Field safety notice / Device safety information 與 Anaesthetics and intensive care。', url: 'https://www.gov.uk/drug-device-alerts' },
     { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療器材自主回收情報', sop: '檢視 Class I/II/III 新增回收案件，以「蘇生器、人工呼吸器、呼吸回路、マスク」篩選。', url: 'https://www.info.pmda.go.jp/kaisyuu/menu_kiki.html' },
-    { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 回収情報檢索選單 (rsearch)', sop: '選擇「医療機器」並設定年度與 Class I/II/III，以關鍵字條件檢索自主回收與改修情報。', url: 'https://www.info.pmda.go.jp/rsearch/html/menu_recall_base.html' },
-    { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療器材不具合症例報告檢索', sop: '查詢「不具合が疑われる症例報告」（醫療器材不良事件/不具合報告），以呼吸器材關鍵字篩選。', url: 'https://www.info.pmda.go.jp/asearch/jsp/menu_fuguai_base.jsp' },
     { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療安全情報', sop: '確認呼吸器管路脫落、錯接或瓣膜異常等臨床操作風險圖解式警訊。', url: 'https://www.pmda.go.jp/safety/info-services/medical-safety-info/0001.html' },
     { authority: '台灣 Taiwan TFDA', scope: '醫療器材管理法', name: '食藥署醫療器材安全及回收訊息', sop: '檢視最新國內外安全訊息，以「甦醒球、呼吸、面罩、管路、濕化器、氣切」檢索。', url: 'https://www.fda.gov.tw/tc/sitelist.aspx?sid=4275' },
     { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — DAEN 不良事件資料庫', sop: '設定過去 7–14 天區間，以 resuscitator, mask, breathing circuit, humidifier 查詢。', url: 'https://apps.tga.gov.au/prod/DEVICES/daen-entry.aspx' },
@@ -697,46 +695,31 @@
     document.getElementById('btn-export-csv').addEventListener('click', exportCsv);
 
     // Manual Update Modal
-    const formatLocalYmd = (dateObj) => {
-      const y = dateObj.getFullYear();
-      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-      const d = String(dateObj.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+    const modal = document.getElementById('manual-modal');
+    const getTodayLocal = () => {
+      const d = new Date();
+      const off = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - off).toISOString().slice(0, 10);
     };
 
-    const modal = document.getElementById('manual-modal');
-    const liveStartInput = document.getElementById('live-date-start');
-    const liveEndInput = document.getElementById('live-date-end');
-
-    const applyLiveDatePreset = (rangeVal) => {
-      if (!liveStartInput || !liveEndInput) return;
-      if (rangeVal === 'all') {
-        liveStartInput.value = '';
-        liveEndInput.value = '';
-        return;
-      }
-      const days = parseInt(rangeVal, 10);
-      if (Number.isNaN(days)) return;
-      const end = new Date();
-      const start = new Date();
-      start.setDate(end.getDate() - days);
-      liveStartInput.value = formatLocalYmd(start);
-      liveEndInput.value = formatLocalYmd(end);
+    const getDaysAgoLocal = (days) => {
+      const d = new Date(Date.now() - days * 86400000);
+      const off = d.getTimezoneOffset() * 60000;
+      return new Date(d.getTime() - off).toISOString().slice(0, 10);
     };
 
     const openModal = () => {
-      const todayYmd = formatLocalYmd(new Date());
       const dateInput = document.getElementById('m-date');
       if (dateInput && !dateInput.value) {
-        dateInput.value = todayYmd;
+        dateInput.value = getTodayLocal();
       }
-      if (liveStartInput && liveEndInput && !liveStartInput.value && !liveEndInput.value) {
-        if (state.data?.period_start && state.data?.period_end) {
-          liveStartInput.value = state.data.period_start;
-          liveEndInput.value = state.data.period_end;
-        } else {
-          applyLiveDatePreset('7');
-        }
+      const startInput = document.getElementById('live-start-date');
+      const endInput = document.getElementById('live-end-date');
+      if (startInput && !startInput.value) {
+        startInput.value = getDaysAgoLocal(30);
+      }
+      if (endInput && !endInput.value) {
+        endInput.value = getTodayLocal();
       }
       modal.hidden = false;
     };
@@ -753,13 +736,7 @@
       if (e.key === 'Escape' && !modal.hidden) closeModal();
     });
 
-    document.querySelectorAll('[data-live-range]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        applyLiveDatePreset(btn.dataset.liveRange);
-      });
-    });
-
-    document.getElementById('btn-live-openfda').addEventListener('click', fetchLiveOpenFda);
+    document.getElementById('btn-live-openfda').addEventListener('click', fetchLiveAllSources);
     document.getElementById('btn-reload-server').addEventListener('click', reloadServerData);
     document.getElementById('btn-clear-live').addEventListener('click', () => {
       state.liveAlerts = [];
@@ -767,6 +744,56 @@
       populateFilterDropdowns();
       renderFeed();
       setSyncStatus('已清除瀏覽器端即時抓取的暫存警訊。', 'ok');
+    });
+
+    document.getElementById('btn-clear-manual').addEventListener('click', () => {
+      state.manualAlerts = [];
+      saveJson(MANUAL_STORAGE_KEY, []);
+      populateFilterDropdowns();
+      renderFeed();
+      setSyncStatus('已清除本機手動登錄的警訊紀錄。', 'ok');
+    });
+
+    document.getElementById('manual-alert-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const authority = document.getElementById('m-authority').value;
+      const category = document.getElementById('m-category').value;
+      const alertDate = document.getElementById('m-date').value;
+      const severity = document.getElementById('m-severity').value;
+      const refNum = document.getElementById('m-ref').value.trim();
+      const mfrModel = document.getElementById('m-mfr').value.trim();
+      const titleZh = document.getElementById('m-title').value.trim();
+      const summaryZh = document.getElementById('m-summary').value.trim();
+      const sourceUrl = document.getElementById('m-url').value.trim();
+
+      const parts = mfrModel.split('/').map((s) => s.trim());
+      const newAlert = {
+        id: `manual-${Date.now()}`,
+        authority,
+        database: '品保手動登錄',
+        alert_date: alertDate,
+        ref_number: refNum,
+        device_category_code: category,
+        severity,
+        recall_class: 'Manual QA Entry',
+        manufacturer: parts[0] || mfrModel,
+        device_model: parts.slice(1).join(' / ') || mfrModel,
+        title_zh: titleZh,
+        title_orig: '',
+        summary_zh: summaryZh,
+        root_cause_zh: '詳見品保人員登錄之摘要與官方原文公告。',
+        action_zh: '請於下方展開 ISO 13485 品保評估紀錄填寫後續處置並匯出 CSV 留存。',
+        source_url: sourceUrl,
+        _origin: 'manual'
+      };
+
+      state.manualAlerts = [newAlert, ...state.manualAlerts];
+      saveJson(MANUAL_STORAGE_KEY, state.manualAlerts);
+      e.target.reset();
+      document.getElementById('m-date').value = new Date().toISOString().slice(0, 10);
+      populateFilterDropdowns();
+      renderFeed();
+      setSyncStatus(`已新增手動警訊「${titleZh}」並同步至目前清單。`, 'ok');
     });
   }
 
@@ -786,153 +813,356 @@
     return new Date().toISOString().slice(0, 10);
   }
 
-  async function fetchLiveOpenFda() {
-    const startVal = (document.getElementById('live-date-start')?.value || '').trim();
-    const endVal = (document.getElementById('live-date-end')?.value || '').trim();
-    if (startVal && endVal && startVal > endVal) {
-      setSyncStatus('「開始檢索日期」不可晚於「結束檢索日期」，請重新調整檢索區間。', 'err');
+  const RESP_EN_RE = /\b(resuscitator|manual resuscitator|bvm|cpap|bipap|apap|vpap|ventilator|breathing circuit|breathing system|breathing tube|smoothbore|humidifier|hme|hmef|bacterial filter|viral filter|tracheostomy|endotracheal|airway|pop-off valve|nasal mask|full face mask|oxygen mask|anaesthesiology)\b/i;
+  const RESP_ZH_RE = /(甦醒球|甦醒器|呼吸器|呼吸面罩|陽壓呼吸|呼吸管路|蛇形管|積水杯|濕化器|加溫濕化|人工鼻|過濾器|氣切|氣管內管)/;
+
+  function inferCategoryBrowser(text, pcode) {
+    const code = String(pcode || '').toUpperCase().trim();
+    if (CODE_TO_CATEGORY[code]) return CODE_TO_CATEGORY[code];
+    const t = String(text || '').toLowerCase();
+    if (/resuscitator|bvm|pop-off|甦醒球|甦醒器/.test(t)) return 'BTM';
+    if (/tracheostom|endotracheal|氣切|氣管內管|插管/.test(t)) return 'BTO/BTR';
+    if (/\bhme\b|\bhmef\b|filter|人工鼻|過濾器/.test(t)) return 'CAH/BYG';
+    if (/humidifier|濕化/.test(t)) return 'BTT';
+    if (/breathing circuit|breathing system|smoothbore|tubing|呼吸管路|管路|積水杯/.test(t)) return 'CAI';
+    return 'BZD';
+  }
+
+  function inDateRange(dateStr, startDate, endDate) {
+    if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+    if (startDate && dateStr < startDate) return false;
+    if (endDate && dateStr > endDate) return false;
+    return true;
+  }
+
+  async function fetchWithTimeout(url, timeoutMs) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      return await fetch(url, { signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async function fetchTextWithCorsFallback(targetUrl) {
+    const candidates = [
+      targetUrl,
+      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+      `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`
+    ];
+    let lastErr = null;
+    for (const url of candidates) {
+      try {
+        const res = await fetchWithTimeout(url, 12000);
+        if (res.ok) {
+          const text = await res.text();
+          if (text && text.trim()) return text;
+        }
+      } catch (err) {
+        lastErr = err;
+      }
+    }
+    throw lastErr || new Error('無法連線至目標來源');
+  }
+
+  async function fetchLiveOpenFdaRange(startDate, endDate) {
+    const codes = '(BZD+BTM+CAI+BTT+CAH+BYG+BTO+BTR)';
+    const s = startDate.replace(/-/g, '');
+    const e = endDate.replace(/-/g, '');
+    const recallUrl = `https://api.fda.gov/device/recall.json?search=product_code:${codes}+AND+event_date_initiated:[${s}+TO+${e}]&sort=event_date_initiated:desc&limit=25`;
+    const eventUrl = `https://api.fda.gov/device/event.json?search=device.device_report_product_code:${codes}+AND+date_received:[${s}+TO+${e}]&sort=date_received:desc&limit=15`;
+
+    const [recallRes, eventRes] = await Promise.allSettled([
+      fetchWithTimeout(recallUrl, 12000),
+      fetchWithTimeout(eventUrl, 12000)
+    ]);
+    const items = [];
+
+    if (recallRes.status === 'fulfilled' && recallRes.value.ok) {
+      const data = await recallRes.value.json();
+      (data.results || []).forEach((rec) => {
+        const resNum = String(rec.res_event_number || rec.cfres_id || '').trim();
+        if (!resNum) return;
+        const alertDate = normalizeFdaDateStr(rec.event_date_initiated || rec.report_date);
+        if (!inDateRange(alertDate, startDate, endDate)) return;
+        const pcode = String(rec.product_code || '').toUpperCase().trim();
+        const cat = inferCategoryBrowser(rec.product_description, pcode);
+        const reason = String(rec.reason_for_recall || '').trim();
+        const rootCause = String(rec.root_cause_description || '詳見美國 FDA 原始召回紀錄。').trim();
+        const firm = String(rec.recalling_firm || 'Unknown Manufacturer').trim();
+        const prod = String(rec.product_description || 'Respiratory Medical Device').trim();
+        const shortProd = prod.length > 110 ? prod.slice(0, 110) + '…' : prod;
+        const isHigh = /death|serious injury|hypoxia|loss of ventilation|stop/i.test(reason + ' ' + rootCause);
+        const srcUrl = rec.cfres_id
+          ? `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?id=${encodeURIComponent(rec.cfres_id)}`
+          : `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?event_id=${encodeURIComponent(resNum)}`;
+
+        items.push({
+          id: `live-fda-recall-${resNum.toLowerCase()}`,
+          authority: 'US FDA',
+          database: 'openFDA Recalls (即時)',
+          alert_date: alertDate,
+          ref_number: `FDA-RES-${resNum}`,
+          device_category_code: cat,
+          severity: isHigh ? 'high' : 'medium',
+          recall_class: `FDA Recall (${rec.recall_status || 'Active'}) · Code ${pcode || cat}`,
+          manufacturer: firm,
+          device_model: shortProd,
+          title_zh: `${firm} 呼吸治療醫材 FDA 召回通報（${pcode || cat} / #${resNum}）`,
+          title_orig: shortProd,
+          summary_zh: reason ? (reason.length > 320 ? reason.slice(0, 320) + '…' : reason) : '請開啟官方連結查閱完整召回說明。',
+          root_cause_zh: rootCause.slice(0, 220),
+          action_zh: '請檢視 FDA 官方召回頁面核對批號並評估是否影響現行 FMEA。',
+          source_url: srcUrl,
+          _origin: 'live'
+        });
+      });
+    }
+
+    if (eventRes.status === 'fulfilled' && eventRes.value.ok) {
+      const data = await eventRes.value.json();
+      (data.results || []).forEach((ev) => {
+        const mdrId = String(ev.mdr_report_key || ev.report_number || '').trim();
+        if (!mdrId) return;
+        const alertDate = normalizeFdaDateStr(ev.date_received || ev.date_of_event);
+        if (!inDateRange(alertDate, startDate, endDate)) return;
+        const dev = Array.isArray(ev.device) && ev.device[0] ? ev.device[0] : {};
+        const pcode = String(dev.device_report_product_code || '').toUpperCase().trim();
+        const cat = inferCategoryBrowser(dev.brand_name || dev.generic_name, pcode);
+        const brand = String(dev.brand_name || dev.generic_name || 'Respiratory Device').trim();
+        const mfr = String(dev.manufacturer_d_name || 'Unknown Manufacturer').trim();
+        const evType = String(ev.event_type || 'Malfunction');
+        const mdrText = Array.isArray(ev.mdr_text) && ev.mdr_text[0] ? String(ev.mdr_text[0].text || '').trim() : '';
+        const isHigh = /death|injury/i.test(evType);
+
+        items.push({
+          id: `live-fda-maude-${mdrId}`,
+          authority: 'US FDA',
+          database: 'openFDA MAUDE (即時)',
+          alert_date: alertDate,
+          ref_number: `MDR-${ev.report_number || mdrId}`,
+          device_category_code: cat,
+          severity: isHigh ? 'high' : 'low',
+          recall_class: `MAUDE ${evType} · Code ${pcode || cat}`,
+          manufacturer: mfr,
+          device_model: brand,
+          title_zh: `${mfr} ${brand} — FDA MAUDE 不良事件通報（${evType}）`,
+          title_orig: `${brand} (${ev.report_number || mdrId})`,
+          summary_zh: mdrText ? (mdrText.length > 320 ? mdrText.slice(0, 320) + '…' : mdrText) : `FDA MAUDE 通報類型：${evType}，詳見官方通報紀錄。`,
+          root_cause_zh: 'MAUDE 上市後通報原始敘述，待製造商調查更新。',
+          action_zh: '供品保趨勢監控與同類失效模式篩選參考。',
+          source_url: `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfmaude/detail.cfm?mdrfoi__id=${encodeURIComponent(mdrId)}`,
+          _origin: 'live'
+        });
+      });
+    }
+    return items;
+  }
+
+  async function fetchLiveUkMhraRange(startDate, endDate) {
+    const xmlText = await fetchTextWithCorsFallback('https://www.gov.uk/drug-device-alerts.atom');
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const entries = Array.from(doc.querySelectorAll('entry'));
+    const items = [];
+
+    for (const entry of entries.slice(0, 50)) {
+      const title = (entry.querySelector('title')?.textContent || '').trim();
+      const summary = (entry.querySelector('summary')?.textContent || '').trim();
+      const updated = (entry.querySelector('updated')?.textContent || '').trim();
+      const linkEl = entry.querySelector('link');
+      const href = linkEl ? (linkEl.getAttribute('href') || '') : '';
+      const combined = `${title} ${summary}`;
+      if (!href) continue;
+      if (!RESP_EN_RE.test(combined) && !title.toLowerCase().includes('field safety notices')) continue;
+
+      const dateStr = updated.slice(0, 10);
+      if (!inDateRange(dateStr, startDate, endDate)) continue;
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+      const cleanSum = summary.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+      items.push({
+        id: `live-uk-mhra-${dateStr}-${slug}`,
+        authority: 'UK MHRA',
+        database: 'MHRA Alerts Atom (即時)',
+        alert_date: dateStr,
+        ref_number: `MHRA-${dateStr}`,
+        device_category_code: inferCategoryBrowser(combined),
+        severity: 'medium',
+        recall_class: 'MHRA Safety Alert / FSN',
+        manufacturer: '依 MHRA 公告清單',
+        device_model: title.slice(0, 110),
+        title_zh: `[MHRA 即時] ${title}`,
+        title_orig: title,
+        summary_zh: cleanSum ? cleanSum.slice(0, 280) : '英國 MHRA 發布之醫材安全警訊／FSN 週報，請檢視清單中呼吸治療相關品項。',
+        root_cause_zh: '詳見英國 MHRA 官方警訊內容與隨附製造商 FSN。',
+        action_zh: '開啟官方連結確認是否涵蓋呼吸治療醫材品項並留存篩選紀錄。',
+        source_url: href,
+        _origin: 'live'
+      });
+    }
+    return items.slice(0, 10);
+  }
+
+  async function fetchLiveTaiwanTfdaRange(startDate, endDate) {
+    const htmlText = await fetchTextWithCorsFallback('https://www.fda.gov.tw/tc/sitelist.aspx?sid=4275');
+    const re = /href="(siteListContent\.aspx\?sid=4275&(?:amp;)?id=(\d+))"[^>]*>([^<]+)<\/a>[\s\S]*?(\d{4}-\d{2}-\d{2})/gi;
+    const items = [];
+    let m;
+    while ((m = re.exec(htmlText)) !== null) {
+      const itemId = m[2];
+      const title = m[3].replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+      const dateStr = m[4];
+      if (!RESP_ZH_RE.test(title)) continue;
+      if (!inDateRange(dateStr, startDate, endDate)) continue;
+      const isRecall = title.includes('回收');
+      items.push({
+        id: `live-tw-tfda-${itemId}`,
+        authority: 'Taiwan TFDA',
+        database: 'TFDA 醫材安全及回收 (即時)',
+        alert_date: dateStr,
+        ref_number: `TFDA-ID-${itemId}`,
+        device_category_code: inferCategoryBrowser(title),
+        severity: isRecall ? 'high' : 'medium',
+        recall_class: isRecall ? '醫療器材回收訊息' : '醫療器材安全訊息',
+        manufacturer: '詳見 TFDA 公告',
+        device_model: title,
+        title_zh: title,
+        title_orig: title,
+        summary_zh: `台灣食藥署於 ${dateStr} 發布「${title}」，涉及呼吸治療相關醫療器材安全或回收作業，請點擊官方連結檢視許可證字號與矯正措施。`,
+        root_cause_zh: '詳見台灣食藥署官方公告之矯正原因描述。',
+        action_zh: '依台灣醫療器材管理法及 ISO 13485 外部 PMS 程序留存檢視紀錄。',
+        source_url: `https://www.fda.gov.tw/tc/siteListContent.aspx?sid=4275&id=${itemId}`,
+        _origin: 'live'
+      });
+    }
+    return items.slice(0, 10);
+  }
+
+  async function fetchLiveHealthCanadaRange(startDate, endDate) {
+    const urls = [
+      'https://recalls-rappels.canada.ca/en/feed/medical-devices-alerts-recalls',
+      'https://recalls-rappels.canada.ca/en/feed/health-products-alerts-recalls'
+    ];
+    let xmlText = '';
+    for (const u of urls) {
+      try {
+        xmlText = await fetchTextWithCorsFallback(u);
+        if (xmlText && xmlText.includes('<item')) break;
+      } catch (_) {}
+    }
+    if (!xmlText) throw new Error('無法取得 Health Canada RSS');
+
+    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+    const rssItems = Array.from(doc.querySelectorAll('item'));
+    const items = [];
+
+    for (const node of rssItems.slice(0, 60)) {
+      const title = (node.querySelector('title')?.textContent || '').trim();
+      const link = (node.querySelector('link')?.textContent || '').trim();
+      const desc = (node.querySelector('description')?.textContent || '').trim();
+      const pubRaw = (node.querySelector('pubDate')?.textContent || '').trim();
+      const combined = `${title} ${desc}`;
+      if (!link || !RESP_EN_RE.test(combined)) continue;
+
+      let dateStr = '';
+      if (pubRaw) {
+        const parsed = new Date(pubRaw);
+        if (!Number.isNaN(parsed.getTime())) {
+          const off = parsed.getTimezoneOffset() * 60000;
+          dateStr = new Date(parsed.getTime() - off).toISOString().slice(0, 10);
+        } else {
+          const isoM = pubRaw.match(/(\d{4}-\d{2}-\d{2})/);
+          if (isoM) dateStr = isoM[1];
+        }
+      }
+      if (!inDateRange(dateStr, startDate, endDate)) continue;
+
+      const cleanDesc = desc.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const raMatch = combined.match(/\b(RA-\d+)\b/i);
+      const refNum = raMatch ? raMatch[1].toUpperCase() : `HC-${dateStr}`;
+      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+      const isHigh = /type i|death|serious injury|stop|hypoxia/i.test(combined);
+
+      items.push({
+        id: `live-ca-hc-${dateStr}-${slug}`,
+        authority: 'Health Canada',
+        database: 'Health Canada RSS (即時)',
+        alert_date: dateStr,
+        ref_number: refNum,
+        device_category_code: inferCategoryBrowser(combined),
+        severity: isHigh ? 'high' : 'medium',
+        recall_class: 'Health Canada Recall / Safety Alert',
+        manufacturer: '詳見 Health Canada 公告',
+        device_model: title.slice(0, 110),
+        title_zh: `[Health Canada 即時] ${title}`,
+        title_orig: title,
+        summary_zh: cleanDesc ? cleanDesc.slice(0, 300) : '加拿大衛生部醫療器材召回與安全警訊，請點擊官方連結檢視受影響型號與處置建議。',
+        root_cause_zh: '詳見加拿大 Health Canada 官方公告之原因與風險說明。',
+        action_zh: '依 MDSAP / CMDR 外部上市後監控要求檢視並留存評估紀錄。',
+        source_url: link,
+        _origin: 'live'
+      });
+    }
+    return items.slice(0, 10);
+  }
+
+  async function fetchLiveAllSources() {
+    const startDate = document.getElementById('live-start-date')?.value || '';
+    const endDate = document.getElementById('live-end-date')?.value || '';
+    if (!startDate || !endDate) {
+      setSyncStatus('請先選擇「檢索開始日期」與「檢索結束日期」。', 'err');
+      return;
+    }
+    if (startDate > endDate) {
+      setSyncStatus('「檢索開始日期」不可晚於「檢索結束日期」。', 'err');
       return;
     }
 
-    const hasRange = Boolean(startVal || endVal);
-    const todayCompact = new Date().toISOString().slice(0, 10).replace(/-/g, '');
-    const startCompact = startVal ? startVal.replace(/-/g, '') : '20000101';
-    const endCompact = endVal ? endVal.replace(/-/g, '') : todayCompact;
-    const rangeLabel = hasRange
-      ? `${startVal || '不限'} ～ ${endVal || '今日'}`
-      : '不限區間（取最新）';
-
     const btn = document.getElementById('btn-live-openfda');
     btn.disabled = true;
-    btn.textContent = '正在連線 openFDA 抓取中...';
-    setSyncStatus(`正在連線美國 FDA openFDA API 檢索區間（${rangeLabel}）之呼吸治療醫材召回與 MAUDE 不良事件...`, '');
+    btn.textContent = '正在連線 4 大官方來源抓取中...';
+    setSyncStatus(`正在搜尋 ${startDate} ～ ${endDate} 期間之 US FDA、UK MHRA、Taiwan TFDA、Health Canada 呼吸治療醫材警訊...`, '');
 
-    const codes = '(BZD+BTM+CAI+BTT+CAH+BYG+BTO+BTR)';
-    const recallSearch = hasRange
-      ? `product_code:${codes}+AND+event_date_initiated:[${startCompact}+TO+${endCompact}]`
-      : `product_code:${codes}`;
-    const eventSearch = hasRange
-      ? `device.device_report_product_code:${codes}+AND+date_received:[${startCompact}+TO+${endCompact}]`
-      : `device.device_report_product_code:${codes}`;
-    const recallLimit = hasRange ? 25 : 15;
-    const eventLimit = hasRange ? 25 : 10;
-
-    const recallUrl = `https://api.fda.gov/device/recall.json?search=${recallSearch}&sort=event_date_initiated:desc&limit=${recallLimit}`;
-    const eventUrl = `https://api.fda.gov/device/event.json?search=${eventSearch}&sort=date_received:desc&limit=${eventLimit}`;
+    const tasks = [
+      { name: 'US FDA (openFDA)', fn: () => fetchLiveOpenFdaRange(startDate, endDate) },
+      { name: 'UK MHRA', fn: () => fetchLiveUkMhraRange(startDate, endDate) },
+      { name: 'Taiwan TFDA', fn: () => fetchLiveTaiwanTfdaRange(startDate, endDate) },
+      { name: 'Health Canada', fn: () => fetchLiveHealthCanadaRange(startDate, endDate) }
+    ];
 
     try {
-      const [recallRes, eventRes] = await Promise.allSettled([fetch(recallUrl), fetch(eventUrl)]);
+      const results = await Promise.allSettled(tasks.map((t) => t.fn()));
       const fetched = [];
-      let recallCount = 0;
-      let eventCount = 0;
-      let apiReachable = false;
+      const summaryParts = [];
+      const failedSources = [];
 
-      if (recallRes.status === 'fulfilled') {
-        if (recallRes.value.ok || recallRes.value.status === 404) apiReachable = true;
-        if (recallRes.value.ok) {
-          const data = await recallRes.value.json();
-          (data.results || []).forEach((rec) => {
-            const resNum = String(rec.res_event_number || rec.cfres_id || '').trim();
-            if (!resNum) return;
-            const pcode = String(rec.product_code || '').toUpperCase().trim();
-            const cat = CODE_TO_CATEGORY[pcode] || 'BZD';
-            const reason = String(rec.reason_for_recall || '').trim();
-            const rootCause = String(rec.root_cause_description || '詳見美國 FDA 原始召回紀錄。').trim();
-            const firm = String(rec.recalling_firm || 'Unknown Manufacturer').trim();
-            const prod = String(rec.product_description || 'Respiratory Medical Device').trim();
-            const shortProd = prod.length > 110 ? prod.slice(0, 110) + '…' : prod;
-            const isHigh = /death|serious injury|hypoxia|loss of ventilation|stop/i.test(reason + ' ' + rootCause);
-            const srcUrl = rec.cfres_id
-              ? `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?id=${encodeURIComponent(rec.cfres_id)}`
-              : `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?event_id=${encodeURIComponent(resNum)}`;
-
-            fetched.push({
-              id: `live-fda-recall-${resNum.toLowerCase()}`,
-              authority: 'US FDA',
-              database: 'openFDA Recalls (即時)',
-              alert_date: normalizeFdaDateStr(rec.event_date_initiated || rec.report_date),
-              ref_number: `FDA-RES-${resNum}`,
-              device_category_code: cat,
-              severity: isHigh ? 'high' : 'medium',
-              recall_class: `FDA Recall (${rec.recall_status || 'Active'}) · Code ${pcode || cat}`,
-              manufacturer: firm,
-              device_model: shortProd,
-              title_zh: `${firm} 呼吸治療醫材 FDA 召回通報（${pcode || cat} / #${resNum}）`,
-              title_orig: shortProd,
-              summary_zh: reason ? (reason.length > 320 ? reason.slice(0, 320) + '…' : reason) : '請開啟官方連結查閱完整召回說明。',
-              root_cause_zh: rootCause.slice(0, 220),
-              action_zh: '請檢視 FDA 官方召回頁面核對批號並評估是否影響現行 FMEA。',
-              source_url: srcUrl,
-              _origin: 'live'
-            });
-            recallCount += 1;
-          });
-        }
-      }
-
-      if (eventRes.status === 'fulfilled') {
-        if (eventRes.value.ok || eventRes.value.status === 404) apiReachable = true;
-        if (eventRes.value.ok) {
-          const data = await eventRes.value.json();
-          (data.results || []).forEach((ev) => {
-            const mdrId = String(ev.mdr_report_key || ev.report_number || '').trim();
-            if (!mdrId) return;
-            const dev = Array.isArray(ev.device) && ev.device[0] ? ev.device[0] : {};
-            const pcode = String(dev.device_report_product_code || '').toUpperCase().trim();
-            const cat = CODE_TO_CATEGORY[pcode] || 'BZD';
-            const brand = String(dev.brand_name || dev.generic_name || 'Respiratory Device').trim();
-            const mfr = String(dev.manufacturer_d_name || 'Unknown Manufacturer').trim();
-            const evType = String(ev.event_type || 'Malfunction');
-            const mdrText = Array.isArray(ev.mdr_text) && ev.mdr_text[0] ? String(ev.mdr_text[0].text || '').trim() : '';
-            const isHigh = /death|injury/i.test(evType);
-
-            fetched.push({
-              id: `live-fda-maude-${mdrId}`,
-              authority: 'US FDA',
-              database: 'openFDA MAUDE (即時)',
-              alert_date: normalizeFdaDateStr(ev.date_received || ev.date_of_event),
-              ref_number: `MDR-${ev.report_number || mdrId}`,
-              device_category_code: cat,
-              severity: isHigh ? 'high' : 'low',
-              recall_class: `MAUDE ${evType} · Code ${pcode || cat}`,
-              manufacturer: mfr,
-              device_model: brand,
-              title_zh: `${mfr} ${brand} — FDA MAUDE 不良事件通報（${evType}）`,
-              title_orig: `${brand} (${ev.report_number || mdrId})`,
-              summary_zh: mdrText ? (mdrText.length > 320 ? mdrText.slice(0, 320) + '…' : mdrText) : `FDA MAUDE 通報類型：${evType}，詳見官方通報紀錄。`,
-              root_cause_zh: 'MAUDE 上市後通報原始敘述，待製造商調查更新。',
-              action_zh: '供品保趨勢監控與同類失效模式篩選參考。',
-              source_url: `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfmaude/detail.cfm?mdrfoi__id=${encodeURIComponent(mdrId)}`,
-              _origin: 'live'
-            });
-            eventCount += 1;
-          });
-        }
-      }
-
-      if (!fetched.length) {
-        if (apiReachable && hasRange) {
-          state.liveAlerts = [];
-          saveJson(LIVE_STORAGE_KEY, []);
-          populateFilterDropdowns();
-          renderFeed();
-          setSyncStatus(`檢索區間（${rangeLabel}）內 US openFDA 查無符合條件的案件（註：FDA MAUDE 與召回資料庫通常有數週登錄延遲，建議放寬檢索區間如近 30 或 60 天）。`, 'ok');
+      results.forEach((res, idx) => {
+        const label = tasks[idx].name;
+        if (res.status === 'fulfilled') {
+          const arr = res.value || [];
+          fetched.push(...arr);
+          summaryParts.push(`${label}: ${arr.length} 筆`);
         } else {
-          setSyncStatus('無法取得 openFDA 回傳資料（可能受限於目前網路環境或 API 暫時忙碌），請稍後再試或改用 GitHub Actions 雲端同步。', 'err');
+          failedSources.push(label);
+          summaryParts.push(`${label}: 連線受限`);
         }
-      } else {
-        state.liveAlerts = fetched;
-        saveJson(LIVE_STORAGE_KEY, fetched);
-        populateFilterDropdowns();
-        renderFeed();
-        setSyncStatus(`同步完成！區間（${rangeLabel}）共自 US openFDA 抓取 ${fetched.length} 筆案件（召回 ${recallCount} 筆、MAUDE ${eventCount} 筆）並合併至清單。`, 'ok');
-      }
+      });
+
+      state.liveAlerts = fetched;
+      saveJson(LIVE_STORAGE_KEY, fetched);
+      populateFilterDropdowns();
+      renderFeed();
+
+      const msg = `檢索區間 ${startDate} ～ ${endDate} 完成（${summaryParts.join('｜')}），共載入 ${fetched.length} 筆即時案件並合併至清單。` +
+        (failedSources.length ? `（註：${failedSources.join('、')} 受瀏覽器跨網域限制或暫時無法連線，仍可透過「官方資料庫與關鍵字手冊」直接開啟查詢。）` : '');
+      setSyncStatus(msg, fetched.length > 0 || failedSources.length === 0 ? 'ok' : 'err');
     } catch (err) {
       console.error(err);
       setSyncStatus(`即時抓取發生錯誤：${err.message || err}`, 'err');
     } finally {
       btn.disabled = false;
-      btn.textContent = '依檢索區間線上抓取 openFDA 案件';
+      btn.textContent = '立即線上抓取 4 大官方來源';
     }
   }
 
