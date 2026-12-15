@@ -103,8 +103,14 @@
 
     const merged = [];
     const seen = new Set();
+    const isGenericDateRef = (ref) => /^(mhra|hc)-\d{4}-\d{2}-\d{2}$/i.test(ref);
     const pushUnique = (item) => {
-      const keys = [item.id, item.ref_number, item.source_url]
+      const ref = String(item.ref_number || '').trim();
+      const keys = [
+        item.id,
+        ref && !isGenericDateRef(ref) ? ref : '',
+        item.source_url
+      ]
         .filter(Boolean)
         .map((s) => String(s).trim().toLowerCase());
       if (keys.some((k) => seen.has(k))) return;
@@ -113,8 +119,8 @@
     };
 
     state.manualAlerts.forEach(pushUnique);
-    state.liveAlerts.forEach(pushUnique);
     base.forEach(pushUnique);
+    state.liveAlerts.forEach(pushUnique);
 
     const sevRank = { high: 0, medium: 1, low: 2 };
     merged.sort((a, b) => {
@@ -321,7 +327,10 @@
     const auths = Array.from(new Set(alerts.map((a) => a.authority))).sort();
     authSelect.innerHTML = '<option value="">所有監管機構</option>' +
       auths.map((a) => `<option value="${escHtml(a)}">${escHtml(a)}</option>`).join('');
-    authSelect.value = auths.includes(prevAuth) ? prevAuth : '';
+    if (!auths.includes(prevAuth)) {
+      state.filters.authority = '';
+    }
+    authSelect.value = state.filters.authority;
 
     const catSelect = document.getElementById('filter-category');
     const prevCat = state.filters.category;
@@ -529,8 +538,11 @@
   }
 
   function exportCsv() {
-    if (!state.data || !Array.isArray(state.data.alerts)) return;
     const rows = getFilteredAlerts();
+    if (!rows.length) {
+      alert('目前篩選結果無可匯出的警訊資料。');
+      return;
+    }
     const headers = [
       '監控週次 (Monitoring Week)',
       '主管機關 (Authority)',
@@ -556,17 +568,19 @@
     ];
 
     const escapeCsv = (val) => {
-      const s = String(val ?? '').replace(/\r?\n/g, ' ');
+      let s = String(val ?? '').replace(/\r?\n/g, ' ');
+      if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
       if (/[",]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
       return s;
     };
 
+    const weekLabel = state.data?.week || state.currentWeek || 'latest';
     const lines = [headers.map(escapeCsv).join(',')];
     rows.forEach((item) => {
       const qa = getQaRecord(item.id);
       const cat = CATEGORY_META[item.device_category_code] || { label: item.device_category_label || '' };
       const line = [
-        state.data.week,
+        weekLabel,
         item.authority,
         item.database,
         item.alert_date,
@@ -595,7 +609,7 @@
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `respiratory_pms_${state.data.week || 'latest'}.csv`;
+    a.download = `respiratory_pms_${weekLabel}.csv`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -813,9 +827,6 @@
     return new Date().toISOString().slice(0, 10);
   }
 
-  const RESP_EN_RE = /\b(resuscitator|manual resuscitator|bvm|cpap|bipap|apap|vpap|ventilator|breathing circuit|breathing system|breathing tube|smoothbore|humidifier|hme|hmef|bacterial filter|viral filter|tracheostomy|endotracheal|airway|pop-off valve|nasal mask|full face mask|oxygen mask|anaesthesiology)\b/i;
-  const RESP_ZH_RE = /(甦醒球|甦醒器|呼吸器|呼吸面罩|陽壓呼吸|呼吸管路|蛇形管|積水杯|濕化器|加溫濕化|人工鼻|過濾器|氣切|氣管內管)/;
-
   function inferCategoryBrowser(text, pcode) {
     const code = String(pcode || '').toUpperCase().trim();
     if (CODE_TO_CATEGORY[code]) return CODE_TO_CATEGORY[code];
@@ -843,27 +854,6 @@
     } finally {
       clearTimeout(timer);
     }
-  }
-
-  async function fetchTextWithCorsFallback(targetUrl) {
-    const candidates = [
-      targetUrl,
-      `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-      `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`
-    ];
-    let lastErr = null;
-    for (const url of candidates) {
-      try {
-        const res = await fetchWithTimeout(url, 12000);
-        if (res.ok) {
-          const text = await res.text();
-          if (text && text.trim()) return text;
-        }
-      } catch (err) {
-        lastErr = err;
-      }
-    }
-    throw lastErr || new Error('無法連線至目標來源');
   }
 
   async function fetchLiveOpenFdaRange(startDate, endDate) {
@@ -958,153 +948,6 @@
       });
     }
     return items;
-  }
-
-  async function fetchLiveUkMhraRange(startDate, endDate) {
-    const xmlText = await fetchTextWithCorsFallback('https://www.gov.uk/drug-device-alerts.atom');
-    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-    const entries = Array.from(doc.querySelectorAll('entry'));
-    const items = [];
-
-    for (const entry of entries.slice(0, 50)) {
-      const title = (entry.querySelector('title')?.textContent || '').trim();
-      const summary = (entry.querySelector('summary')?.textContent || '').trim();
-      const updated = (entry.querySelector('updated')?.textContent || '').trim();
-      const linkEl = entry.querySelector('link');
-      const href = linkEl ? (linkEl.getAttribute('href') || '') : '';
-      const combined = `${title} ${summary}`;
-      if (!href) continue;
-      if (!RESP_EN_RE.test(combined) && !title.toLowerCase().includes('field safety notices')) continue;
-
-      const dateStr = updated.slice(0, 10);
-      if (!inDateRange(dateStr, startDate, endDate)) continue;
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-      const cleanSum = summary.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-
-      items.push({
-        id: `live-uk-mhra-${dateStr}-${slug}`,
-        authority: 'UK MHRA',
-        database: 'MHRA Alerts Atom (即時)',
-        alert_date: dateStr,
-        ref_number: `MHRA-${dateStr}`,
-        device_category_code: inferCategoryBrowser(combined),
-        severity: 'medium',
-        recall_class: 'MHRA Safety Alert / FSN',
-        manufacturer: '依 MHRA 公告清單',
-        device_model: title.slice(0, 110),
-        title_zh: `[MHRA 即時] ${title}`,
-        title_orig: title,
-        summary_zh: cleanSum ? cleanSum.slice(0, 280) : '英國 MHRA 發布之醫材安全警訊／FSN 週報，請檢視清單中呼吸治療相關品項。',
-        root_cause_zh: '詳見英國 MHRA 官方警訊內容與隨附製造商 FSN。',
-        action_zh: '開啟官方連結確認是否涵蓋呼吸治療醫材品項並留存篩選紀錄。',
-        source_url: href,
-        _origin: 'live'
-      });
-    }
-    return items.slice(0, 10);
-  }
-
-  async function fetchLiveTaiwanTfdaRange(startDate, endDate) {
-    const htmlText = await fetchTextWithCorsFallback('https://www.fda.gov.tw/tc/sitelist.aspx?sid=4275');
-    const re = /href="(siteListContent\.aspx\?sid=4275&(?:amp;)?id=(\d+))"[^>]*>([^<]+)<\/a>[\s\S]*?(\d{4}-\d{2}-\d{2})/gi;
-    const items = [];
-    let m;
-    while ((m = re.exec(htmlText)) !== null) {
-      const itemId = m[2];
-      const title = m[3].replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
-      const dateStr = m[4];
-      if (!RESP_ZH_RE.test(title)) continue;
-      if (!inDateRange(dateStr, startDate, endDate)) continue;
-      const isRecall = title.includes('回收');
-      items.push({
-        id: `live-tw-tfda-${itemId}`,
-        authority: 'Taiwan TFDA',
-        database: 'TFDA 醫材安全及回收 (即時)',
-        alert_date: dateStr,
-        ref_number: `TFDA-ID-${itemId}`,
-        device_category_code: inferCategoryBrowser(title),
-        severity: isRecall ? 'high' : 'medium',
-        recall_class: isRecall ? '醫療器材回收訊息' : '醫療器材安全訊息',
-        manufacturer: '詳見 TFDA 公告',
-        device_model: title,
-        title_zh: title,
-        title_orig: title,
-        summary_zh: `台灣食藥署於 ${dateStr} 發布「${title}」，涉及呼吸治療相關醫療器材安全或回收作業，請點擊官方連結檢視許可證字號與矯正措施。`,
-        root_cause_zh: '詳見台灣食藥署官方公告之矯正原因描述。',
-        action_zh: '依台灣醫療器材管理法及 ISO 13485 外部 PMS 程序留存檢視紀錄。',
-        source_url: `https://www.fda.gov.tw/tc/siteListContent.aspx?sid=4275&id=${itemId}`,
-        _origin: 'live'
-      });
-    }
-    return items.slice(0, 10);
-  }
-
-  async function fetchLiveHealthCanadaRange(startDate, endDate) {
-    const urls = [
-      'https://recalls-rappels.canada.ca/en/feed/medical-devices-alerts-recalls',
-      'https://recalls-rappels.canada.ca/en/feed/health-products-alerts-recalls'
-    ];
-    let xmlText = '';
-    for (const u of urls) {
-      try {
-        xmlText = await fetchTextWithCorsFallback(u);
-        if (xmlText && xmlText.includes('<item')) break;
-      } catch (_) {}
-    }
-    if (!xmlText) throw new Error('無法取得 Health Canada RSS');
-
-    const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-    const rssItems = Array.from(doc.querySelectorAll('item'));
-    const items = [];
-
-    for (const node of rssItems.slice(0, 60)) {
-      const title = (node.querySelector('title')?.textContent || '').trim();
-      const link = (node.querySelector('link')?.textContent || '').trim();
-      const desc = (node.querySelector('description')?.textContent || '').trim();
-      const pubRaw = (node.querySelector('pubDate')?.textContent || '').trim();
-      const combined = `${title} ${desc}`;
-      if (!link || !RESP_EN_RE.test(combined)) continue;
-
-      let dateStr = '';
-      if (pubRaw) {
-        const parsed = new Date(pubRaw);
-        if (!Number.isNaN(parsed.getTime())) {
-          const off = parsed.getTimezoneOffset() * 60000;
-          dateStr = new Date(parsed.getTime() - off).toISOString().slice(0, 10);
-        } else {
-          const isoM = pubRaw.match(/(\d{4}-\d{2}-\d{2})/);
-          if (isoM) dateStr = isoM[1];
-        }
-      }
-      if (!inDateRange(dateStr, startDate, endDate)) continue;
-
-      const cleanDesc = desc.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-      const raMatch = combined.match(/\b(RA-\d+)\b/i);
-      const refNum = raMatch ? raMatch[1].toUpperCase() : `HC-${dateStr}`;
-      const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
-      const isHigh = /type i|death|serious injury|stop|hypoxia/i.test(combined);
-
-      items.push({
-        id: `live-ca-hc-${dateStr}-${slug}`,
-        authority: 'Health Canada',
-        database: 'Health Canada RSS (即時)',
-        alert_date: dateStr,
-        ref_number: refNum,
-        device_category_code: inferCategoryBrowser(combined),
-        severity: isHigh ? 'high' : 'medium',
-        recall_class: 'Health Canada Recall / Safety Alert',
-        manufacturer: '詳見 Health Canada 公告',
-        device_model: title.slice(0, 110),
-        title_zh: `[Health Canada 即時] ${title}`,
-        title_orig: title,
-        summary_zh: cleanDesc ? cleanDesc.slice(0, 300) : '加拿大衛生部醫療器材召回與安全警訊，請點擊官方連結檢視受影響型號與處置建議。',
-        root_cause_zh: '詳見加拿大 Health Canada 官方公告之原因與風險說明。',
-        action_zh: '依 MDSAP / CMDR 外部上市後監控要求檢視並留存評估紀錄。',
-        source_url: link,
-        _origin: 'live'
-      });
-    }
-    return items.slice(0, 10);
   }
 
   const GAS_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzrp44QUJpP3zwIhlLujltA4sHZp-bkA6toTGC1kzfjLDFoXJvA9E3vft5wUoMZbpaTzg/exec';
