@@ -219,38 +219,41 @@
         <button type="button" id="btn-close-modal" class="btn btn-ghost btn-sm" aria-label="關閉視窗">關閉 ✕</button>
       </div>
 
-      <!-- 1. Instant Browser Live Fetch (openFDA Recalls + MAUDE) -->
+      <!-- 1. Instant Browser Live Fetch (4 Official Sources + Date Range) -->
       <div class="modal-section">
-        <h3 class="modal-section__title">1. 瀏覽器端即時線上檢索（US openFDA 公開 API，免設定即時更新）</h3>
-        <p class="modal-section__desc">直接從美國 FDA openFDA API 即時抓取呼吸治療 6 大代碼（<span class="mono">BTM, BZD, CAI, BTT, CAH, BYG, BTO, BTR</span>）最新召回與 MAUDE 不良事件，自動去重並即時併入畫面與 CSV 報表。</p>
+        <h3 class="modal-section__title">1. 瀏覽器端即時線上檢索（4 大官方公開來源）</h3>
+        <p class="modal-section__desc">直接從瀏覽器連線擷取呼吸治療 6 大代碼／關鍵字最新召回與不良事件，依指定日期區間篩選、自動去重並即時併入畫面與 CSV 報表。</p>
+
+        <div class="manual-form-grid" style="margin-bottom:12px;">
+          <div class="qa-field">
+            <label for="live-start-date">檢索開始日期</label>
+            <input type="date" id="live-start-date">
+          </div>
+          <div class="qa-field">
+            <label for="live-end-date">檢索結束日期</label>
+            <input type="date" id="live-end-date">
+          </div>
+        </div>
+
+        <div class="source-checklist">
+          <strong>即時檢索來源清單：</strong>
+          <ul>
+            <li><strong>瀏覽器即時線上抓取（4 個官方公開來源）：</strong>美國 US FDA（openFDA Recalls + MAUDE API）、英國 UK MHRA（Atom Feed）、台灣 TFDA（醫材安全及回收列表）、加拿大 Health Canada（Medical Devices RSS Feed）。</li>
+            <li><strong>人工巡檢／每週一 08:30 排程涵蓋（6 個）：</strong>歐盟德國 BfArM、法國 ANSM、愛爾蘭 HPRA、日本 PMDA、澳洲 TGA、巴西 ANVISA（可於「官方資料庫與關鍵字手冊」分頁開啟官方入口，並使用下方表單補登）。</li>
+          </ul>
+        </div>
+
         <div class="modal-actions-row">
-          <button type="button" id="btn-live-openfda" class="btn btn-primary">立即線上抓取 openFDA 最新案件</button>
+          <button type="button" id="btn-live-openfda" class="btn btn-primary">立即線上抓取 4 大官方來源</button>
           <button type="button" id="btn-reload-server" class="btn">重新載入伺服器最新週報</button>
           <button type="button" id="btn-clear-live" class="btn btn-ghost btn-sm">清除即時抓取暫存</button>
         </div>
         <div id="live-sync-status" class="sync-status" hidden></div>
       </div>
 
-      <!-- 2. Cloud Multi-Authority Update (GitHub Actions) -->
-      <div class="modal-section">
-        <h3 class="modal-section__title">2. 雲端多機構同步（GitHub Actions 手動觸發）</h3>
-        <p class="modal-section__desc">透過 GitHub Actions 在雲端一次抓取公開 API / RSS 來源並寫入網站資料庫（執行約 30–60 秒，完成後按上方「重新載入伺服器最新週報」即可檢視）。</p>
-        <div class="source-checklist">
-          <strong>手動抓取來源清單：</strong>
-          <ul>
-            <li><strong>雲端自動抓取（4 個官方公開來源）：</strong>美國 US FDA（openFDA Recalls API）、英國 UK MHRA（Atom Feed）、台灣 TFDA（醫材安全及回收列表）、加拿大 Health Canada（Medical Devices RSS Feed）。</li>
-            <li><strong>瀏覽器即時抓取（第 1 項）：</strong>美國 US FDA（openFDA Recalls + MAUDE 不良事件 API）。</li>
-            <li><strong>人工巡檢／每週一 08:30 排程涵蓋（6 個）：</strong>歐盟德國 BfArM、法國 ANSM、愛爾蘭 HPRA、日本 PMDA、澳洲 TGA、巴西 ANVISA（可於「官方資料庫與關鍵字手冊」分頁開啟官方入口，並使用下方表單補登）。</li>
-          </ul>
-        </div>
-        <div class="modal-actions-row">
-          <a class="btn" href="https://github.com/lin550family-stack/respiratory-pms-monitor/actions" target="_blank" rel="noopener noreferrer">前往 GitHub Actions 手動執行 ↗</a>
-        </div>
-      </div>
-
-      <!-- 3. Manual QA Alert Entry -->
+      <!-- 2. Manual QA Alert Entry -->
       <div class="modal-section" style="margin-bottom:0;">
-        <h3 class="modal-section__title">3. 手動補登單筆警訊（品保人工巡檢登錄）</h3>
+        <h3 class="modal-section__title">2. 手動補登單筆警訊（品保人工巡檢登錄）</h3>
         <p class="modal-section__desc">人工巡檢 BfArM、ANSM、HPRA、PMDA、TGA 或 ANVISA 時，可直接登錄新案件至本機瀏覽器並同步納入 CSV 稽核報表。</p>
         <form id="manual-alert-form">
           <div class="manual-form-grid">
@@ -322,6 +325,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=2"></script>
+  <script src="./app.js?v=4"></script>
 </body>
 </html>
