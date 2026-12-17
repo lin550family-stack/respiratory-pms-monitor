@@ -857,25 +857,55 @@
   }
 
   async function fetchLiveOpenFdaRange(startDate, endDate) {
-    const codes = '(BZD+BTM+CAI+BTT+CAH+BYG+BTO+BTR)';
+    const allCodes = '(BZD+BTM+CAI+BTT+CAH+BYG+BTO+BTR)';
     const s = startDate.replace(/-/g, '');
     const e = endDate.replace(/-/g, '');
-    const recallUrl = `https://api.fda.gov/device/recall.json?search=product_code:${codes}+AND+event_date_initiated:[${s}+TO+${e}]&sort=event_date_initiated:desc&limit=25`;
-    const eventUrl = `https://api.fda.gov/device/event.json?search=device.device_report_product_code:${codes}+AND+date_received:[${s}+TO+${e}]&sort=date_received:desc&limit=15`;
 
-    const [recallRes, eventRes] = await Promise.allSettled([
+    // 1. Recalls: 同時比對 event_date_initiated 與 event_date_posted 提高命中率
+    const recallUrl = `https://api.fda.gov/device/recall.json?search=product_code:${allCodes}+AND+(event_date_initiated:[${s}+TO+${e}]+OR+event_date_posted:[${s}+TO+${e}])&sort=event_date_initiated:desc&limit=30`;
+
+    // 2. MAUDE: 依 6 大呼吸治療類別分開抓取，且優先篩選高風險事件 (Death / Injury)，避免 BZD 低風險 Malfunction 洗版
+    const maudeGroups = [
+      'BTM',
+      'BZD',
+      'CAI',
+      'BTT',
+      '(CAH+BYG)',
+      '(BTO+BTR)'
+    ];
+    const maudeUrls = maudeGroups.map(
+      (grp) => `https://api.fda.gov/device/event.json?search=device.device_report_product_code:${grp}+AND+event_type:(Death+Injury)+AND+date_received:[${s}+TO+${e}]&sort=date_received:desc&limit=5`
+    );
+
+    const [recallRes, ...maudeResults] = await Promise.allSettled([
       fetchWithTimeout(recallUrl, 12000),
-      fetchWithTimeout(eventUrl, 12000)
+      ...maudeUrls.map((u) => fetchWithTimeout(u, 12000))
     ]);
+
     const items = [];
+    const seenIds = new Set();
 
     if (recallRes.status === 'fulfilled' && recallRes.value.ok) {
       const data = await recallRes.value.json();
       (data.results || []).forEach((rec) => {
         const resNum = String(rec.res_event_number || rec.cfres_id || '').trim();
         if (!resNum) return;
-        const alertDate = normalizeFdaDateStr(rec.event_date_initiated || rec.report_date);
-        if (!inDateRange(alertDate, startDate, endDate)) return;
+        const initDate = rec.event_date_initiated ? normalizeFdaDateStr(rec.event_date_initiated) : '';
+        const postDate = rec.event_date_posted ? normalizeFdaDateStr(rec.event_date_posted) : '';
+        const rptDate = rec.report_date ? normalizeFdaDateStr(rec.report_date) : '';
+        const alertDate = inDateRange(initDate, startDate, endDate)
+          ? initDate
+          : inDateRange(postDate, startDate, endDate)
+            ? postDate
+            : inDateRange(rptDate, startDate, endDate)
+              ? rptDate
+              : '';
+        if (!alertDate) return;
+
+        const id = `live-fda-recall-${resNum.toLowerCase()}`;
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+
         const pcode = String(rec.product_code || '').toUpperCase().trim();
         const cat = inferCategoryBrowser(rec.product_description, pcode);
         const reason = String(rec.reason_for_recall || '').trim();
@@ -889,7 +919,7 @@
           : `https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfres/res.cfm?event_id=${encodeURIComponent(resNum)}`;
 
         items.push({
-          id: `live-fda-recall-${resNum.toLowerCase()}`,
+          id,
           authority: 'US FDA',
           database: 'openFDA Recalls (即時)',
           alert_date: alertDate,
@@ -910,24 +940,35 @@
       });
     }
 
-    if (eventRes.status === 'fulfilled' && eventRes.value.ok) {
-      const data = await eventRes.value.json();
+    for (const evRes of maudeResults) {
+      if (evRes.status !== 'fulfilled' || !evRes.value.ok) continue;
+      let data;
+      try {
+        data = await evRes.value.json();
+      } catch (_) {
+        continue;
+      }
       (data.results || []).forEach((ev) => {
         const mdrId = String(ev.mdr_report_key || ev.report_number || '').trim();
         if (!mdrId) return;
         const alertDate = normalizeFdaDateStr(ev.date_received || ev.date_of_event);
         if (!inDateRange(alertDate, startDate, endDate)) return;
+
+        const id = `live-fda-maude-${mdrId}`;
+        if (seenIds.has(id)) return;
+        seenIds.add(id);
+
         const dev = Array.isArray(ev.device) && ev.device[0] ? ev.device[0] : {};
         const pcode = String(dev.device_report_product_code || '').toUpperCase().trim();
         const cat = inferCategoryBrowser(dev.brand_name || dev.generic_name, pcode);
         const brand = String(dev.brand_name || dev.generic_name || 'Respiratory Device').trim();
         const mfr = String(dev.manufacturer_d_name || 'Unknown Manufacturer').trim();
-        const evType = String(ev.event_type || 'Malfunction');
+        const evType = String(ev.event_type || 'Injury');
         const mdrText = Array.isArray(ev.mdr_text) && ev.mdr_text[0] ? String(ev.mdr_text[0].text || '').trim() : '';
         const isHigh = /death|injury/i.test(evType);
 
         items.push({
-          id: `live-fda-maude-${mdrId}`,
+          id,
           authority: 'US FDA',
           database: 'openFDA MAUDE (即時)',
           alert_date: alertDate,
@@ -947,6 +988,7 @@
         });
       });
     }
+
     return items;
   }
 
