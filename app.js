@@ -48,7 +48,8 @@
     { authority: '日本 Japan PMDA', scope: 'MDSAP / PMD Act', name: 'PMDA 醫療安全情報', sop: '確認呼吸器管路脫落、錯接或瓣膜異常等臨床操作風險圖解式警訊。', url: 'https://www.pmda.go.jp/safety/info-services/medical-safety-info/0001.html' },
     { authority: '台灣 Taiwan TFDA', scope: '醫療器材管理法', name: '食藥署醫療器材安全及回收訊息', sop: '檢視最新國內外安全訊息，以「甦醒球、呼吸、面罩、管路、濕化器、氣切」檢索。', url: 'https://www.fda.gov.tw/tc/sitelist.aspx?sid=4275' },
     { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — DAEN 不良事件資料庫', sop: '設定過去 7–14 天區間，以 resuscitator, mask, breathing circuit, humidifier 查詢。', url: 'https://apps.tga.gov.au/prod/DEVICES/daen-entry.aspx' },
-    { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — SARA / DRAC 召回資料庫', sop: '限定產品類別為 Medical devices，檢視 Recall / Hazard Alert / Product Defect Correction。', url: 'https://apps.tga.gov.au/PROD/SARA/arn-entry.aspx' },
+    { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — DRAC 召回與警訊資料庫（新版）', sop: '限定產品類別為 Medical devices，檢視最新 Recall / Product Alert / Product Correction。', url: 'https://apps.tga.gov.au/PROD/DRAC/arn-entry.aspx' },
+    { authority: '澳洲 Australia TGA', scope: 'MDSAP / TGA Act', name: '澳洲 TGA — SARA 召回資料庫（舊版入口）', sop: '原有舊版入口（與新版 DRAC 共存），供歷史召回紀錄對照查詢。', url: 'https://apps.tga.gov.au/PROD/SARA/arn-entry.aspx' },
     { authority: '加拿大 Health Canada', scope: 'MDSAP / CMDR', name: 'Health Canada 召回與安全警訊資料庫', sop: '勾選 Medical devices 並依 Newest 排序，檢視當週 Recall 與 Advisory。', url: 'https://recalls-rappels.canada.ca/en' },
     { authority: '巴西 Brazil ANVISA', scope: 'MDSAP / RDC 67/2009', name: '巴西 ANVISA 衛生警訊與器材警戒', sop: '選擇 Tecnovigilância（醫療器材警戒），檢視最新安全警訊 (Alertas)。', url: 'https://www.gov.br/anvisa/pt-br/alertas' }
   ];
