@@ -861,8 +861,8 @@
     const s = startDate.replace(/-/g, '');
     const e = endDate.replace(/-/g, '');
 
-    // 1. Recalls: 同時比對 event_date_initiated 與 event_date_posted 提高命中率
-    const recallUrl = `https://api.fda.gov/device/recall.json?search=product_code:${allCodes}+AND+(event_date_initiated:[${s}+TO+${e}]+OR+event_date_posted:[${s}+TO+${e}])&sort=event_date_initiated:desc&limit=30`;
+    // 1. Recalls: 同時比對 event_date_initiated 與 event_date_posted（openFDA recall 日期格式為 YYYY-MM-DD）
+    const recallUrl = `https://api.fda.gov/device/recall.json?search=product_code:${allCodes}+AND+(event_date_initiated:[${startDate}+TO+${endDate}]+OR+event_date_posted:[${startDate}+TO+${endDate}])&sort=event_date_initiated:desc&limit=30`;
 
     // 2. MAUDE: 依 6 大呼吸治療類別分開抓取，且優先篩選高風險事件 (Death / Injury)，避免 BZD 低風險 Malfunction 洗版
     const maudeGroups = [
